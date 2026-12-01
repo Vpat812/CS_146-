@@ -1,252 +1,117 @@
-// Emiliano and Ved's Task
+// Ved and Emiliano's Task
 'use strict';
+// Letters, numbers, spaces and basic punctuation only -> Security Scan Change
+const SAFE_TEXT = /^[\p{L}\p{N} .,&:()#\/'+-]+$/u;
 
+// Remove extra spaces and odd look-alike characters -> Security Scan Change
+function clean(value) {
+  return value.normalize('NFKC').replace(/\s+/g, ' ').trim();
+}
+
+// Make an element with plain text (never HTML).
 function el(tag, text = '', className = '') {
   const node = document.createElement(tag);
-
   node.textContent = text;
-
-  if (className) {
-    node.className = className;
-  }
-
+  node.className = className;
   return node;
 }
 
-function feedback(id, message) {
-  const node = document.getElementById(id);
-
-  if (node) {
-    node.textContent = message;
-  }
+// Show a message in the status paragraph with this id.
+function say(id, message) {
+  document.getElementById(id).textContent = message;
 }
 
-// ========================================
-// HOME PAGE FUNCTIONALITY
-// ========================================
+// ===== HOME PAGE: Ved's Task =====
 
 function initHome() {
-
   const form = document.getElementById('route-form');
   const list = document.getElementById('route-list');
-  const courseInput = document.getElementById('course-code');
-  const startInput = document.getElementById('start-building');
-  const endInput = document.getElementById('end-building');
-
-  if (!form || !list || !courseInput ||
-      !startInput || !endInput) {
-    return;
-  }
-
+  const course = document.getElementById('course-code');
+  const start = document.getElementById('start-building');
+  const end = document.getElementById('end-building');
 
   const buildings = [
-    'Babbio Center',
-    'Burchard Hall',
-    'Howe Center',
-    'Edwin A. Stevens Hall',
-    'Kidde Hall'
+    'Babbio Center', 'Burchard Hall', 'Howe Center',
+    'Edwin A. Stevens Hall', 'Kidde Hall'
   ];
 
-
-  const tips = {
-    'Howe Center|Babbio Center':
-      'Follow the main campus paths toward Babbio Center.',
-
-    'Howe Center|Burchard Hall':
-      'Follow the main campus paths toward Burchard Hall.',
-
-    'Babbio Center|Burchard Hall':
-      'Use the pedestrian paths connecting the academic buildings.',
-
-    'Burchard Hall|Edwin A. Stevens Hall':
-      'These buildings are near one another; follow posted campus signs.'
-  };
-
-  
-  const buildingCards = document.querySelectorAll(
-    '.building-card .card-link[data-building]'
-  );
-
-  buildingCards.forEach(card => {
-
-    card.addEventListener('click', event => {
-
+  // EVENT: clicking a building card fills in the destination drop-down.
+  document.querySelectorAll('.card-link').forEach(link => {
+    link.addEventListener('click', event => {
       event.preventDefault();
-
-      const building = card.dataset.building;
-
-      if (!buildings.includes(building)) {
-        return;
-      }
-
-      endInput.value = building;
-
-      feedback(
-        'route-feedback',
-        `Selected ${building} as your destination.`
-      );
-
-      document.getElementById('route-planner')
-        .scrollIntoView({ behavior: 'smooth' });
-
-      endInput.focus({ preventScroll: true });
-
+      end.value = link.dataset.building;
+      say('route-feedback', `Selected ${end.value} as your destination.`);
+      document.getElementById('route-planner').scrollIntoView();
     });
-
   });
 
- 
+  // EVENT: submitting the form checks the data, then builds a route card.
   form.addEventListener('submit', event => {
-
     event.preventDefault();
 
-    const course = courseInput.value.trim();
-    const start = startInput.value;
-    const destination = endInput.value;
-
+    const name = clean(course.value);
     const errors = [];
 
-  
-    if (course.length < 2 || course.length > 80) {
-
-      errors.push(
-        'Enter a course and room between 2 and 80 characters.'
-      );
-
+    if (name.length < 2 || name.length > 80) {
+      errors.push('Enter a course and room between 2 and 80 characters.');
+    } else if (!SAFE_TEXT.test(name)) {
+      errors.push('Use only letters, numbers, spaces and basic punctuation.');
     }
 
-
-    if (!buildings.includes(start) ||
-        !buildings.includes(destination)) {
-
+    if (!buildings.includes(start.value) || !buildings.includes(end.value)) {
       errors.push('Select both buildings.');
-
-    } else if (start === destination) {
-
+    } else if (start.value === end.value) {
       errors.push('Choose two different buildings.');
-
     }
 
-   
     if (errors.length > 0) {
-
-      feedback('route-feedback', errors.join(' '));
-
+      say('route-feedback', errors.join(' '));
       return;
-
     }
 
-  
+    // DOM: build a new route card and add it to the page.
     const card = el('article', '', 'building-card');
-
     const content = el('div', '', 'card-content');
+    content.append(el('h3', `${name}: ${start.value} \u2192 ${end.value}`));
+    content.append(el('p', 'Follow the main campus paths and posted signs.'));
 
-    const heading = el(
-      'h3',
-      `${course}: ${start} → ${destination}`
-    );
+    // Use the checkbox answer to show extra information on the card.
 
-    content.append(heading);
+    const place = text => encodeURIComponent(text + ', Stevens Institute of Technology, Hoboken, NJ');
+    const link = el('a', 'View Walking Directions', 'directions-link');
+    link.href = 'https://www.google.com/maps/dir/?api=1&origin=' + place(start.value) +
+      '&destination=' + place(end.value) + '&travelmode=walking';
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    content.append(link);
 
-  
-    const routeKey = `${start}|${destination}`;
-
-    const tip = tips[routeKey] ||
-      'Consult campus signage and walking directions for the best pedestrian path.';
-
-    content.append(el('p', tip));
-
-   
-    const origin = encodeURIComponent(
-      start + ', Stevens Institute of Technology, Hoboken, NJ'
-    );
-
-    const target = encodeURIComponent(
-      destination + ', Stevens Institute of Technology, Hoboken, NJ'
-    );
-
-    const directions = el(
-      'a',
-      'View Walking Directions',
-      'directions-link'
-    );
-
-    directions.href =
-      'https://www.google.com/maps/dir/?api=1' +
-      '&origin=' + origin +
-      '&destination=' + target +
-      '&travelmode=walking';
-
-    directions.target = '_blank';
-    directions.rel = 'noopener noreferrer';
-
-    content.append(directions);
-
-
-    const remove = el(
-      'button',
-      'Remove Route',
-      'btn-secondary'
-    );
-
+    const remove = el('button', 'Remove Route', 'btn-secondary');
     remove.type = 'button';
-
     remove.addEventListener('click', () => {
-
       card.remove();
-
-      feedback('route-feedback', 'Route removed.');
-
+      say('route-feedback', 'Route removed.');
     });
-
     content.append(remove);
 
     card.append(content);
-
     list.prepend(card);
-
     form.reset();
-
-    feedback(
-      'route-feedback',
-      `Added route for ${course}.`
-    );
-
+    say('route-feedback', `Added route for ${name}.`);
   });
 
-  form.addEventListener('reset', () => {
-
-    feedback('route-feedback', 'Form cleared.');
-
-  });
-
+  form.addEventListener('reset', () => say('route-feedback', 'Form cleared.'));
 }
 
-// ========================================
-// DEPARTMENTS PAGE FUNCTIONALITY
-// ========================================
+// ===== DEPARTMENTS PAGE: Emiliano's Task =====
 
 function initDepartments() {
-
   const search = document.getElementById('search');
-  const schoolFilter = document.getElementById('school-filter');
+  const filter = document.getElementById('school-filter');
   const results = document.getElementById('results');
-  const count = document.getElementById('result-count');
-  const empty = document.getElementById('empty');
   const form = document.getElementById('program-form');
-  const clear = document.getElementById('clear');
-
-  const programInput = document.getElementById('program-name');
+  const nameInput = document.getElementById('program-name');
   const schoolInput = document.getElementById('school-select');
-  const confirmation = document.getElementById('confirm-program');
-
-  if (!search || !schoolFilter || !results ||
-      !count || !empty || !form || !clear ||
-      !programInput || !schoolInput || !confirmation) {
-
-    return;
-
-  }
+  const confirmBox = document.getElementById('confirm-program');
 
   const schools = {
     engineering: 'Engineering & Science',
@@ -257,206 +122,105 @@ function initDepartments() {
   };
 
   const programs = [
+    { name: 'Biomedical Engineering', school: 'engineering' },
+    { name: 'Chemical Engineering', school: 'engineering' },
+    { name: 'Civil Engineering', school: 'engineering' },
+    { name: 'Electrical and Computer Engineering', school: 'engineering' },
+    { name: 'Mechanical Engineering', school: 'engineering' },
+    { name: 'Physics', school: 'engineering' },
+    { name: 'Mathematics', school: 'engineering' },
+    { name: 'Computer Science', school: 'computing' },
+    { name: 'Artificial Intelligence', school: 'computing' },
+    { name: 'Cybersecurity', school: 'computing' },
+    { name: 'Finance', school: 'business' },
+    { name: 'Business & Technology', school: 'business' },
+    { name: 'Quantitative Finance', school: 'business' },
+    { name: 'Music and Technology', school: 'hass' },
+    { name: 'Philosophy', school: 'hass' },
+    { name: 'Computer Science (graduate)', school: 'professional' }
+  ];
 
-    ['Biomedical Engineering', 'engineering'],
-    ['Chemical Engineering', 'engineering'],
-    ['Civil Engineering', 'engineering'],
-    ['Electrical and Computer Engineering', 'engineering'],
-    ['Mechanical Engineering', 'engineering'],
-    ['Physics', 'engineering'],
-    ['Mathematics', 'engineering'],
-
-    ['Computer Science', 'computing'],
-    ['Artificial Intelligence', 'computing'],
-    ['Cybersecurity', 'computing'],
-
-    ['Finance', 'business'],
-    ['Business & Technology', 'business'],
-    ['Quantitative Finance', 'business'],
-
-    ['Music and Technology', 'hass'],
-    ['Philosophy', 'hass'],
-
-    ['Computer Science (graduate)', 'professional']
-
-  ].map(([name, school]) => ({
-    name,
-    school,
-    suggested: false
-  }));
-
+  // DOM: redraw the program cards using the search box and school filter.
   function render() {
-
     const term = search.value.trim().toLowerCase();
 
-    const school = schoolFilter.value;
-
-    const matches = programs.filter(program => {
-
-      const matchesSchool =
-        school === 'all' || program.school === school;
-
-      const matchesSearch =
-        (program.name + ' ' + schools[program.school])
-          .toLowerCase()
-          .includes(term);
-
-      return matchesSchool && matchesSearch;
-
-    });
+    const matches = programs.filter(program =>
+      (filter.value === 'all' || program.school === filter.value) &&
+      (program.name + ' ' + schools[program.school]).toLowerCase().includes(term)
+    );
 
     results.replaceChildren();
-
     matches.forEach(program => {
-
       const card = el('article', '', 'card');
-
       card.append(el('h3', program.name));
-
       card.append(el('p', schools[program.school]));
-
       if (program.suggested) {
-
-        card.append(
-          el('p', 'Student suggestion — not verified')
-        );
-
+        card.append(el('p', 'Student suggestion \u2014 not verified'));
       }
-
       results.append(card);
-
     });
 
-    count.textContent =
+    document.getElementById('result-count').textContent =
       `${matches.length} result${matches.length === 1 ? '' : 's'}`;
-
-    
-    empty.hidden = matches.length !== 0;
-
+    document.getElementById('empty').hidden = matches.length > 0;
   }
 
+  // EVENTS: typing in the search box or changing the filter redraws the list.
   search.addEventListener('input', render);
-  schoolFilter
+  filter.addEventListener('change', render);
 
-
-  schoolFilter.addEventListener('change', render);
-
-
-  clear.addEventListener('click', () => {
-
+  document.getElementById('clear').addEventListener('click', () => {
     search.value = '';
-
-    schoolFilter.value = 'all';
-
+    filter.value = 'all';
     render();
-
-    search.focus();
-
   });
 
+  // EVENT: submitting the suggestion form validates it, then adds the program.
   form.addEventListener('submit', event => {
-
     event.preventDefault();
-    const name = programInput.value.trim();
+
+    const name = clean(nameInput.value);
     const school = schoolInput.value;
-    const confirmed = confirmation.checked;
 
     if (name.length < 2 || name.length > 100) {
-
-      feedback(
-        'form-feedback',
-        'Enter a program name between 2 and 100 characters.'
-      );
-
-      return;
-
+      return say('form-feedback', 'Enter a program name between 2 and 100 characters.');
     }
-
+    if (!SAFE_TEXT.test(name)) {
+      return say('form-feedback', 'Use only letters, numbers, spaces and basic punctuation.');
+    }
     if (!Object.hasOwn(schools, school)) {
-
-      feedback(
-        'form-feedback',
-        'Please choose a valid school.'
-      );
-
-      return;
-
+      return say('form-feedback', 'Please choose a valid school.');
+    }
+    if (!confirmBox.checked) {
+      return say('form-feedback', 'Please confirm that this is a student suggestion.');
+    }
+    if (programs.filter(program => program.suggested).length >= MAX_SUGGESTIONS) {
+      return say('form-feedback', 'Suggestion limit reached. Reload the page to start over.');
+    }
+    if (programs.some(program => program.school === school &&
+        program.name.toLowerCase() === name.toLowerCase())) {
+      return say('form-feedback', 'This program already exists in the selected school.');
     }
 
-    if (!confirmed) {
-
-      feedback(
-        'form-feedback',
-        'Please confirm that this is a student suggestion.'
-      );
-
-      return;
-
-    }
-
-    const duplicate = programs.some(program =>
-
-      program.name.toLowerCase() === name.toLowerCase() &&
-      program.school === school
-
-    );
-
-    if (duplicate) {
-
-      feedback(
-        'form-feedback',
-        'This program already exists in the selected school.'
-      );
-
-      return;
-
-    }
-
-    programs.push({
-      name: name,
-      school: school,
-      suggested: true
-    });
-
+    programs.push({ name, school, suggested: true });
     form.reset();
-
     search.value = '';
-
-    schoolFilter.value = school;
-
+    filter.value = school;
     render();
-
-    feedback(
-      'form-feedback',
-      `${name} added as a student suggestion.`
-    );
-
+    say('form-feedback', `${name} added as a student suggestion.`);
   });
 
-  form.addEventListener('reset', () => {
-
-    feedback('form-feedback', 'Form cleared.');
-
-  });
+  form.addEventListener('reset', () => say('form-feedback', 'Form cleared.'));
 
   render();
-
 }
 
-// ========================================
-// PAGE INITIALIZATION
-// ========================================
-
+// ===== Start the right code for each page =====
 
 if (document.body.dataset.page === 'home') {
-
   initHome();
-
 }
 
 if (document.body.dataset.page === 'departments') {
-
   initDepartments();
-
 }
-
