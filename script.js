@@ -3,6 +3,9 @@
 // Letters, numbers, spaces and basic punctuation only -> Security Scan Change
 const SAFE_TEXT = /^[\p{L}\p{N} .,&:()#\/'+-]+$/u;
 
+// Max student suggestions per page load (was used below but never defined).
+const MAX_SUGGESTIONS = 5;
+
 // Remove extra spaces and odd look-alike characters -> Security Scan Change
 function clean(value) {
   return value.normalize('NFKC').replace(/\s+/g, ' ').trim();
@@ -18,28 +21,101 @@ function el(tag, text = '', className = '') {
 
 // Show a message in the status paragraph with this id.
 function say(id, message) {
-  document.getElementById(id).textContent = message;
+  const node = document.getElementById(id);
+  if (node) node.textContent = message;
+}
+
+// Build a form from a list of fields and put it after `anchor`.
+// Used because the team's HTML pages don't contain these forms yet.
+function buildForm(anchor, formId, title, fields, submitText, feedbackId, listId) {
+  const section = el('section');
+  section.append(el('h2', title));
+  const form = el('form');
+  form.id = formId;
+
+  fields.forEach(field => {
+    const label = el('label', field.label);
+    let input;
+    if (field.type === 'select') {
+      input = el('select');
+      field.options.forEach(([value, text]) => {
+        const option = el('option', text);
+        option.value = value;
+        input.append(option);
+      });
+    } else {
+      input = el('input');
+      input.type = field.type;
+      if (field.max) input.maxLength = field.max;
+    }
+    input.id = field.id;
+    const row = el('p');
+    if (field.type === 'checkbox') {
+      input.style.width = 'auto'; // the page CSS makes every input full width
+      label.prepend(input, ' ');
+      row.append(label);
+    } else {
+      label.htmlFor = field.id;
+      input.style.display = 'block';
+      row.append(label, input);
+    }
+    form.append(row);
+  });
+
+  const buttons = el('p');
+  const submit = el('button', submitText, 'clear');
+  submit.type = 'submit';
+  const reset = el('button', 'Clear', 'clear');
+  reset.type = 'reset';
+  buttons.append(submit, ' ', reset);
+  form.append(buttons);
+
+  const feedback = el('p');
+  feedback.id = feedbackId;
+  feedback.setAttribute('role', 'status');
+  form.append(feedback);
+
+  const list = el('div', '', 'grid-container');
+  list.id = listId;
+  section.append(form, list);
+  anchor.after(section);
+  return section;
 }
 
 // ===== HOME PAGE: Ved's Task =====
 
 function initHome() {
-  const form = document.getElementById('route-form');
-  const list = document.getElementById('route-list');
-  const course = document.getElementById('course-code');
-  const start = document.getElementById('start-building');
-  const end = document.getElementById('end-building');
-
   const buildings = [
     'Babbio Center', 'Burchard Hall', 'Howe Center',
     'Edwin A. Stevens Hall', 'Kidde Hall'
   ];
 
+  // DOM: create the route planner form if the HTML doesn't have one.
+  if (!document.getElementById('route-form')) {
+    const options = [['', 'Choose a building'], ...buildings.map(b => [b, b])];
+    const section = buildForm(document.querySelector('.card-section'), 'route-form',
+      'Plan a Route Between Classes', [
+        { id: 'course-code', label: 'Course and room', type: 'text', max: 80 },
+        { id: 'start-building', label: 'Starting building', type: 'select', options },
+        { id: 'end-building', label: 'Destination', type: 'select', options },
+        { id: 'step-free', label: 'I need a step-free route', type: 'checkbox' }
+      ], 'Add Route', 'route-feedback', 'route-list');
+    section.id = 'route-planner';
+  }
+
+  const form = document.getElementById('route-form');
+  const list = document.getElementById('route-list');
+  const course = document.getElementById('course-code');
+  const start = document.getElementById('start-building');
+  const end = document.getElementById('end-building');
+  const stepFree = document.getElementById('step-free');
+
   // EVENT: clicking a building card fills in the destination drop-down.
   document.querySelectorAll('.card-link').forEach(link => {
     link.addEventListener('click', event => {
       event.preventDefault();
-      end.value = link.dataset.building;
+      // Cards have no data-building attribute, so fall back to the card's heading.
+      end.value = link.dataset.building || link.querySelector('h3').textContent.trim();
       say('route-feedback', `Selected ${end.value} as your destination.`);
       document.getElementById('route-planner').scrollIntoView();
     });
@@ -76,6 +152,9 @@ function initHome() {
     content.append(el('p', 'Follow the main campus paths and posted signs.'));
 
     // Use the checkbox answer to show extra information on the card.
+    if (stepFree && stepFree.checked) {
+      content.append(el('p', 'Step-free route requested: look for ramps and elevators.'));
+    }
 
     const place = text => encodeURIComponent(text + ', Stevens Institute of Technology, Hoboken, NJ');
     const link = el('a', 'View Walking Directions', 'directions-link');
@@ -105,9 +184,23 @@ function initHome() {
 // ===== DEPARTMENTS PAGE: Emiliano's Task =====
 
 function initDepartments() {
-  const search = document.getElementById('search');
-  const filter = document.getElementById('school-filter');
-  const results = document.getElementById('results');
+  const schoolOptions = [
+    ['', 'Choose a school'], ['engineering', 'Engineering & Science'], ['computing', 'Computing'],
+    ['business', 'Business'], ['hass', 'Humanities & Arts'], ['professional', 'Professional Education']
+  ];
+
+  // DOM: create the suggestion form if the HTML doesn't have one.
+  if (!document.getElementById('program-form')) {
+    buildForm(document.getElementById('directory'), 'program-form', 'Suggest a Missing Program', [
+      { id: 'program-name', label: 'Program name', type: 'text', max: 100 },
+      { id: 'school-select', label: 'School', type: 'select', options: schoolOptions },
+      { id: 'confirm-program', label: 'I understand this is an unofficial student suggestion', type: 'checkbox' }
+    ], 'Add Suggestion', 'form-feedback', 'suggestion-list');
+  }
+
+  // The directory above (search, tabs, results) is Emiliano's code, so
+  // suggestions go in their own list instead of redrawing his results.
+  const results = document.getElementById('suggestion-list');
   const form = document.getElementById('program-form');
   const nameInput = document.getElementById('program-name');
   const schoolInput = document.getElementById('school-select');
@@ -140,40 +233,17 @@ function initDepartments() {
     { name: 'Computer Science (graduate)', school: 'professional' }
   ];
 
-  // DOM: redraw the program cards using the search box and school filter.
+  // DOM: redraw the student suggestion cards.
   function render() {
-    const term = search.value.trim().toLowerCase();
-
-    const matches = programs.filter(program =>
-      (filter.value === 'all' || program.school === filter.value) &&
-      (program.name + ' ' + schools[program.school]).toLowerCase().includes(term)
-    );
-
     results.replaceChildren();
-    matches.forEach(program => {
+    programs.filter(program => program.suggested).forEach(program => {
       const card = el('article', '', 'card');
       card.append(el('h3', program.name));
       card.append(el('p', schools[program.school]));
-      if (program.suggested) {
-        card.append(el('p', 'Student suggestion \u2014 not verified'));
-      }
+      card.append(el('p', 'Student suggestion \u2014 not verified'));
       results.append(card);
     });
-
-    document.getElementById('result-count').textContent =
-      `${matches.length} result${matches.length === 1 ? '' : 's'}`;
-    document.getElementById('empty').hidden = matches.length > 0;
   }
-
-  // EVENTS: typing in the search box or changing the filter redraws the list.
-  search.addEventListener('input', render);
-  filter.addEventListener('change', render);
-
-  document.getElementById('clear').addEventListener('click', () => {
-    search.value = '';
-    filter.value = 'all';
-    render();
-  });
 
   // EVENT: submitting the suggestion form validates it, then adds the program.
   form.addEventListener('submit', event => {
@@ -204,8 +274,6 @@ function initDepartments() {
 
     programs.push({ name, school, suggested: true });
     form.reset();
-    search.value = '';
-    filter.value = school;
     render();
     say('form-feedback', `${name} added as a student suggestion.`);
   });
@@ -217,10 +285,11 @@ function initDepartments() {
 
 // ===== Start the right code for each page =====
 
-if (document.body.dataset.page === 'home') {
+// The pages don't have data-page on <body>, so also detect them by their content.
+if (document.body.dataset.page === 'home' || document.querySelector('.card-section')) {
   initHome();
 }
 
-if (document.body.dataset.page === 'departments') {
+if (document.body.dataset.page === 'departments' || document.getElementById('directory')) {
   initDepartments();
 }
