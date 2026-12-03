@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Explore Stevens departments and programs by school. A student-built guide for finding your academic home.">
+  <link rel="stylesheet" href="styles.css">
+  <title>Departments | Stevens Campus Guide</title>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to departments</a>
+  <header>
+    <div class="wrap header-inner">
+      <div class="brand">Stevens Campus Guide<span>A student project · CS 146</span></div>
+      <!-- Official resources work even before teammates add the other project pages. -->
+      <nav aria-label="Campus resources">
+        <a href="https://www.stevens.edu/visit">Visit campus</a>
+        <a href="#student-help">Student help</a>
+        <a href="#directory" aria-current="page">Departments</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main" class="wrap">
+    <section class="hero" aria-labelledby="page-title">
+      <div>
+        <div class="eyebrow">Find your academic home</div>
+        <h1 id="page-title">Explore the possibilities.<br>Find your department.</h1>
+        <p class="intro">Get to know the schools, departments and programs at Stevens. Choose a school or search for what interests you.</p>
+      </div>
+      <aside class="guide-note"><strong>New to Stevens?</strong>Start with your school, then open a department or program to learn more. Check your class schedule for your actual classroom location.</aside>
+    </section>
+    <section id="directory" class="directory" aria-label="Academic directory">
+      <div class="tools">
+        <label class="search-label" for="search">Search departments and programs</label>
+        <div class="search-row">
+          <input id="search" type="search" placeholder="Try computer science, finance or music" aria-describedby="search-hint" autocomplete="off">
+          <button id="clear" class="clear" type="button">Reset</button>
+        </div>
+        <p class="hint" id="search-hint">Search within the selected school. Choose All schools to search the whole guide.</p>
+        <!-- Tabs support pointer, touch, Arrow keys, Home and End. -->
+        <div id="school-tabs" class="tabs" role="tablist" aria-label="Schools and colleges"></div>
+      </div>
+      <div id="school-panel" class="panel" role="tabpanel" tabindex="0">
+        <div class="panel-heading"><h2 id="school-title">All schools</h2><a id="school-link" href="https://www.stevens.edu/academics/our-schools">Official school directory ↗</a></div>
+        <p id="school-description" class="panel-intro"></p>
+        <p id="result-count" role="status" aria-live="polite" aria-atomic="true"></p>
+        <div id="results" class="grid"></div>
+        <div id="empty" class="empty" hidden><h3>No matches found</h3><p>Try another subject, select All schools, or reset your search.</p></div>
+      </div>
+      <noscript><p class="panel">Enable JavaScript to use this interactive directory, or browse the <a href="https://www.stevens.edu/academics/our-schools">official schools directory</a>.</p></noscript>
+    </section>
+    <section id="student-help" class="help" aria-label="Student help and sources">
+      <div><div class="eyebrow">A little direction</div><h2>Need help finding your next step?</h2><p>Your schedule tells you where class meets. For academic guidance, use <a href="https://www.stevens.edu/academics/undergraduate-study/academic-resources">Stevens academic resources</a>. For general university assistance, call <a href="tel:+12012165000">201-216-5000</a>.</p></div>
+      <div><div class="eyebrow">About this guide</div><h2>Start here. Confirm with Stevens.</h2><p>Department names follow the <a href="https://www.stevens.edu/school-engineering-science/departments">Schaefer directory</a>. Other schools are organized here by programs, not presented as formal departments. Program lists are a starting point; official school pages have complete degree and contact information. Reviewed October 28, 2026.</p></div>
+    </section>
+  </main>
+  <footer><div class="wrap">Built for the CS 146 campus navigation project. Student-created guide; not an official Stevens website.</div></footer>
+  <script src="departments.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
